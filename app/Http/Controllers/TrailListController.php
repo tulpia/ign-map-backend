@@ -39,12 +39,10 @@ class TrailListController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id, Request $request)
+    public function show(TrailList $trailList, Request $request)
     {
-        $trailList = TrailList::findOrFail($id);
-
         if ($request->user()->can('view', $trailList)) {
-            return new TrailListResource($trailList);
+            return new TrailListResource($trailList->load('trails.images'));
         }
 
         return response()->json(['message' => 'Unauthorized.'], 403);
@@ -53,11 +51,9 @@ class TrailListController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateTrailListRequest $request, string $id)
+    public function update(UpdateTrailListRequest $request, TrailList $trailList)
     {
-        $trailList = TrailList::findOrFail($id);
-
-        if ($trailList && $request->user()->can('update', $trailList)) {
+        if ($request->user()->can('update', $trailList)) {
             $this->updateTrailListAction->execute($trailList, $request->validated());
 
             return response()->json(['message' => 'List updated successfully.']);

@@ -1,53 +1,52 @@
-# Use an official PHP image as a base
-FROM php:8.2-fpm-alpine
+# syntax=docker/dockerfile:1
 
-# Set working directory
+# ---------------------------------------------------------------------------
+# base: PHP-FPM + extensions + Composer + MySQL client
+# ---------------------------------------------------------------------------
+FROM php:8.2-fpm-alpine AS base
+
 WORKDIR /var/www/html
 
-# Install system dependencies
-RUN apk add --no-cache \
-    git \
-    curl \
-    nginx \
-    libpq-dev \
-    postgresql-client \
-    mysql-client \
-    imagemagick \
-    libpng-dev \
-    libjpeg-turbo-dev \
-    freetype-dev \
-    nodejs \
-    npm
+# The mysql client is required: `php artisan migrate` loads
+# database/schema/mysql-schema.sql by shelling out to it.
+RUN apk add --no-cache git unzip mysql-client mariadb-connector-c
 
-# Install PHP extensions
-RUN docker-php-ext-install pdo pdo_mysql gd exif pcntl bcmath opcache
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) gd
+COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions pdo_mysql bcmath pcntl zip exif gd opcache
 
-# Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Copy application files
+COPY docker/php/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY docker/mysql/client.cnf /etc/my.cnf.d/zz-client.cnf
+
+# ---------------------------------------------------------------------------
+# dev: source is bind-mounted by docker-compose.yml, bootstrapped at start
+# ---------------------------------------------------------------------------
+FROM base AS dev
+
+ENV COMPOSER_HOME=/tmp/composer
+
+COPY docker/php/entrypoint.sh /usr/local/bin/app-entrypoint
+RUN chmod +x /usr/local/bin/app-entrypoint
+
+ENTRYPOINT ["app-entrypoint"]
+CMD ["php-fpm"]
+
+# ---------------------------------------------------------------------------
+# prod: self-contained image (APP_KEY and DB settings come from the runtime env)
+# ---------------------------------------------------------------------------
+FROM base AS prod
+
+ENV APP_ENV=production APP_DEBUG=false
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+
 COPY . .
+RUN composer dump-autoload --optimize --no-dev \
+    && chown -R www-data:www-data storage bootstrap/cache
 
-# Install frontend dependencies and build assets
-# Temporarily comment out if not using frontend build in Dockerfile
-# RUN npm install && npm run build
+USER www-data
 
-# Install Composer dependencies
-RUN composer install --no-dev --optimize-autoloader
-
-# Generate application key
-RUN php artisan key:generate
-
-# Set permissions
-RUN chown -R www-data:www-data /var/www/html/storage \
-    && chown -R www-data:www-data /var/www/html/bootstrap/cache \
-    && chmod -R 775 /var/www/html/storage \
-    && chmod -R 775 /var/www/html/bootstrap/cache
-
-# Expose port 9000 for PHP-FPM
 EXPOSE 9000
-
-# Start PHP-FPM
 CMD ["php-fpm"]

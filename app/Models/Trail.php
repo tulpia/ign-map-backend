@@ -50,7 +50,7 @@ class Trail extends Model
 
     public function lists(): BelongsToMany
     {
-        return $this->belongsToMany(TrailList::class, 'trail_lists', 'list_id', 'trail_id')->withTimestamps();
+        return $this->belongsToMany(TrailList::class, 'trail_lists', 'trail_id', 'list_id')->withTimestamps();
     }
 
     public static function belongsToUser(string $id, User $user): Trail|null
