@@ -139,6 +139,7 @@ CREATE TABLE `trails` (
   `denivele` int NOT NULL,
   PRIMARY KEY (`id`),
   KEY `trails_user_id_foreign` (`user_id`),
+  KEY `trails_latitude_longitude_index` (`latitude`,`longitude`),
   CONSTRAINT `trails_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -187,5 +188,6 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (17,'2025_11_14_231
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (18,'2025_11_14_231139_create_list_trail_table',15);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (19,'2025_11_14_231100_create_lists_table',16);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (20,'2026_12_16_100000_fix_trails_columns_precision',16);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (21,'2026_12_16_110000_add_coordinates_index_to_trails_table',17);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

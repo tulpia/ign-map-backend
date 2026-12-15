@@ -5,12 +5,14 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin \App\Models\Trail
+ */
 class TrailResource extends JsonResource
 {
     /**
      * Transform the resource into an array.
      *
-     * @param Request $request
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -18,7 +20,7 @@ class TrailResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
-            'user_id' => $this->user->id,
+            'user_id' => $this->user_id,
             'description' => $this->description,
             'trace' => $this->trace,
             'images' => $this->images->pluck('url'),
@@ -30,19 +32,10 @@ class TrailResource extends JsonResource
                 'distance' => $this->distance,
                 'time_to_complete' => $this->time_to_complete,
             ],
-            'avis' => $this->avis->map(function ($avis) {
-                return [
-                    'id' => $avis->id,
-                    'note' => $avis->note,
-                    'description' => $avis->description,
-                    'user' => [
-                        'id' => $avis->user->id,
-                        'name' => $avis->user->name,
-                    ],
-                    'created_at' => $avis->created_at,
-                ];
-            }),
-            'avis_note' => $this->avis_avg_note ?? $this->avis->avg('note'),
+            // Only with ?include=avis (index) and on the detail endpoint.
+            'avis' => AvisResource::collection($this->whenLoaded('avis')),
+            'avis_count' => $this->whenCounted('avis'),
+            'avis_note' => $this->avis_avg_note === null ? null : round((float) $this->avis_avg_note, 1),
         ];
     }
 }

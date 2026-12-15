@@ -42,7 +42,7 @@ Enums/<Domain>/           backed string enums, cast on models, validated with Ru
 - **Authorization**: use policies (`$request->user()->can('update', $model)`). The existing style returns `response()->json(['message' => 'Unauthorized.'], 403)`. For new code, prefer `$this->authorize()` / `Gate::authorize()` (it throws a 403) or `authorize()` in the Form Request.
 - **Responses**: return a Resource for entities. `JsonResource::withoutWrapping()` is global. Paginated `::collection($paginator)` still wraps in `data`. Use `response()->noContent()` for deletes. Any change to a Resource's shape is a breaking change for `ign-map/src/api/*/*.d.ts`, so update the TS types too.
 - **Filtering and sorting** for list endpoints go through `QueryBuilder::for(...)->allowedFilters/allowedSorts/allowedIncludes`. Don't parse query params by hand. The bbox is the one exception: it is a plain `when(...)` clause.
-- **Eager loading**: load what the Resource touches (`with(['images','avis'])`, `withAvg('avis','note')`). Watch for N+1: `TrailResource` reads `$this->user->id` and each `$avis->user`.
+- **Eager loading**: lazy loading throws outside production (`Model::preventLazyLoading` in `AppServiceProvider`), so an N+1 fails the tests. Load what the Resource touches: `Trail::withSummary()` (query scope) or `$trail->loadSummary()` give images, `avis_count` and `avis_avg_note`; add `avis.user:id,name` when reviews are printed. `?include=avis` on the index goes through `App\QueryBuilder\IncludeAvisWithAuthor` for that reason.
 - **Style**: PSR-12 and Pint. Typed params, return types and properties everywhere. Every class and public method gets a PhpDoc with `@param`/`@return`.
 - **Migrations**: add new migrations. Never edit old ones. Write a real `down()` (many existing migrations leave it empty, so don't copy that).
 - **Tests**: Feature tests in `tests/Feature/<Domain>/`. Use `Sanctum::actingAs($user)`, `Storage::fake('public')` and `UploadedFile::fake()` for uploads. Factories exist for `User`, `Trail`, `Avis` and `TrailList`. GPX fixtures live in `tests/Fixtures/gpx/`; `$this->gpxUpload('track')` (in `Tests\TestCase`) turns one into an upload. Tests that need a real session (login/logout) must send an `Origin` header from `sanctum.stateful`, as `AuthenticationTest` does. Auth routes are under `/api` like the rest.
@@ -58,7 +58,7 @@ Enums/<Domain>/           backed string enums, cast on models, validated with Ru
 
 - `distance`, `denivele`, `latitude` and `longitude` are **computed from the GPX** by `GpxService::parse()` on store, and on update when a new trace is uploaded. They are not user input. It uses the first track, or the first route if there is no track. On an unreadable file or one with no points it throws `App\Exceptions\Trail\InvalidGpxException`, which renders as a 422 on `trace`. `php artisan trails:refresh-stats` recomputes them for every trail from the stored GPX.
 - Columns: `latitude`/`longitude` are `decimal(10,7)` and `distance` is `decimal(8,2)` (km), cast to floats on the model.
-- `Trail` has `$with = ['avis']`, so reviews always load.
+- Reviews are not loaded by default: `TrailResource` prints `avis` only when the relation is loaded (`whenLoaded`) and `avis_count` when it was counted.
 - The source of truth for the DB schema is `database/schema/mysql-schema.sql` plus later migrations. After adding a migration, regenerate it with `php artisan schema:dump`, then delete the `/*M!999999\- enable the sandbox mode */` first line that the container's MariaDB client writes (the MySQL client rejects it).
 
 ## Gotchas

@@ -56,13 +56,13 @@ class RegisteredUserController extends Controller
 
         return response()->json([
             'message' => 'Saved.',
-            'user' => $user
+            'user' => $user,
         ]);
     }
 
     public function trails(Request $request): AnonymousResourceCollection
     {
-        $trails = $request->user()->trails()->with('images')->get()->all();
+        $trails = $request->user()->trails()->withSummary()->get();
 
         return TrailResource::collection($trails);
     }

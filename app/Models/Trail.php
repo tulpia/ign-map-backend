@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Trail\TrailDifficulty;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,10 +26,6 @@ class Trail extends Model
         'time_to_complete',
     ];
 
-    protected $with = [
-        'avis',
-    ];
-
     protected $casts = [
         'difficulty' => TrailDifficulty::class,
         // decimal columns come back from PDO as strings; the API contract uses numbers.
@@ -37,6 +34,24 @@ class Trail extends Model
         'distance' => 'float',
         'denivele' => 'integer',
     ];
+
+    /**
+     * Load what every TrailResource needs: images, review count and average note.
+     *
+     * @param  Builder<Trail>  $query
+     */
+    public function scopeWithSummary(Builder $query): void
+    {
+        $query->with('images')->withCount('avis')->withAvg('avis', 'note');
+    }
+
+    /**
+     * Same as the withSummary scope, for a model already retrieved.
+     */
+    public function loadSummary(): static
+    {
+        return $this->load('images')->loadCount('avis')->loadAvg('avis', 'note');
+    }
 
     public function user(): BelongsTo
     {

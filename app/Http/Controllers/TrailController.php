@@ -5,14 +5,17 @@ namespace App\Http\Controllers;
 use App\Actions\Trail\DeleteTrailAction;
 use App\Actions\Trail\StoreTrailAction;
 use App\Actions\Trail\UpdateTrailAction;
+use App\Http\Requests\Trail\TrailIndexRequest;
 use App\Http\Requests\Trail\TrailStoreRequest;
 use App\Http\Requests\Trail\TrailUpdateRequest;
 use App\Http\Resources\TrailResource;
 use App\Models\Trail;
+use App\QueryBuilder\IncludeAvisWithAuthor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedInclude;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
@@ -31,7 +34,7 @@ class TrailController extends Controller
     /**
      * Display a listing of trails with advanced filtering.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(TrailIndexRequest $request): AnonymousResourceCollection
     {
         $trails = QueryBuilder::for(Trail::class)
             ->allowedFilters([
@@ -47,14 +50,15 @@ class TrailController extends Controller
                     $query->where('time_to_complete', '<=', $value);
                 }),
             ])
-            ->when($request->has(['lat_min', 'lat_max', 'lng_min', 'lng_max']), function (Builder $query) use ($request) {
-                $query->whereBetween('latitude', [$request->lat_min, $request->lat_max])
-                    ->whereBetween('longitude', [$request->lng_min, $request->lng_max]);
+            // TrailIndexRequest guarantees all four bounds or none.
+            ->when($request->filled('lat_min'), function (Builder $query) use ($request) {
+                $query->whereBetween('latitude', [$request->float('lat_min'), $request->float('lat_max')])
+                    ->whereBetween('longitude', [$request->float('lng_min'), $request->float('lng_max')]);
             })
-            ->allowedIncludes(['images', 'avis'])
+            // Images are always loaded (withSummary); `avis` also loads each author.
+            ->allowedIncludes(['images', AllowedInclude::custom('avis', new IncludeAvisWithAuthor)])
             ->allowedSorts(['title', 'distance', 'denivele', 'time_to_complete'])
-            ->with(['images', 'avis'])
-            ->withAvg('avis', 'note')
+            ->withSummary()
             ->paginate(12);
 
         return TrailResource::collection($trails);
@@ -70,7 +74,7 @@ class TrailController extends Controller
             $request->validated()
         );
 
-        return new TrailResource($trail);
+        return new TrailResource($trail->loadSummary());
     }
 
     /**
@@ -78,7 +82,7 @@ class TrailController extends Controller
      */
     public function show(Trail $trail): TrailResource
     {
-        return new TrailResource($trail->load(['images', 'avis'])->loadAvg('avis', 'note'));
+        return new TrailResource($trail->loadSummary()->load('avis.user:id,name'));
     }
 
     /**
@@ -93,7 +97,7 @@ class TrailController extends Controller
         if ($request->user()->can('update', $trail)) {
             $trail = $this->updateTrailAction->execute($trail, $request->validated());
 
-            return new TrailResource($trail);
+            return new TrailResource($trail->loadSummary());
         }
 
         return response()->json(['message' => 'Unauthorized.'], 403);
