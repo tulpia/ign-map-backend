@@ -12,10 +12,12 @@ use App\Http\Resources\TrailResource;
 use App\Models\Trail;
 use App\QueryBuilder\IncludeAvisWithAuthor;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedInclude;
+use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
@@ -27,28 +29,21 @@ class TrailController extends Controller
         private StoreTrailAction $storeTrailAction,
         private UpdateTrailAction $updateTrailAction,
         private DeleteTrailAction $deleteTrailAction
-    ) {
-        $this->middleware('auth:sanctum')->only(['store', 'update', 'destroy']);
-    }
+    ) {}
 
     /**
-     * Display a listing of trails with advanced filtering.
+     * Display the trails starting inside the map bbox, filtered and sorted.
      */
     public function index(TrailIndexRequest $request): AnonymousResourceCollection
     {
         $trails = QueryBuilder::for(Trail::class)
             ->allowedFilters([
-                'title',
-                'difficulty',
-                AllowedFilter::callback('distance', function (Builder $query, $value) {
-                    $query->where('distance', '<=', $value);
-                }),
-                AllowedFilter::callback('denivele', function (Builder $query, $value) {
-                    $query->where('denivele', '<=', $value);
-                }),
-                AllowedFilter::callback('time_to_complete', function (Builder $query, $value) {
-                    $query->where('time_to_complete', '<=', $value);
-                }),
+                AllowedFilter::partial('title'),
+                AllowedFilter::exact('difficulty'),
+                // Numeric filters are upper bounds: filter[distance]=10 means "10 km or less".
+                AllowedFilter::operator('distance', FilterOperator::LESS_THAN_OR_EQUAL),
+                AllowedFilter::operator('denivele', FilterOperator::LESS_THAN_OR_EQUAL),
+                AllowedFilter::operator('time_to_complete', FilterOperator::LESS_THAN_OR_EQUAL),
             ])
             // TrailIndexRequest guarantees all four bounds or none.
             ->when($request->filled('lat_min'), function (Builder $query) use ($request) {
@@ -69,16 +64,13 @@ class TrailController extends Controller
      */
     public function store(TrailStoreRequest $request): TrailResource
     {
-        $trail = $this->storeTrailAction->execute(
-            $request->user(),
-            $request->validated()
-        );
+        $trail = $this->storeTrailAction->execute($request->user(), $request->validated());
 
         return new TrailResource($trail->loadSummary());
     }
 
     /**
-     * Display the specified trail.
+     * Display the specified trail, with its reviews.
      */
     public function show(Trail $trail): TrailResource
     {
@@ -86,38 +78,24 @@ class TrailController extends Controller
     }
 
     /**
-     * Update the specified trail.
-     *
-     * @return TrailResource|\Illuminate\Http\JsonResponse
+     * Update the specified trail. Ownership is checked by TrailUpdateRequest.
      */
-    public function update(TrailUpdateRequest $request, string $id)
+    public function update(TrailUpdateRequest $request, Trail $trail): TrailResource
     {
-        $trail = Trail::findOrFail($id);
+        $trail = $this->updateTrailAction->execute($trail, $request->validated());
 
-        if ($request->user()->can('update', $trail)) {
-            $trail = $this->updateTrailAction->execute($trail, $request->validated());
-
-            return new TrailResource($trail->loadSummary());
-        }
-
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return new TrailResource($trail->loadSummary());
     }
 
     /**
-     * Remove the specified trail.
-     *
-     * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
+     * Remove the specified trail and its files.
      */
-    public function destroy(Request $request, string $id)
+    public function destroy(Trail $trail): Response
     {
-        $trail = Trail::findOrFail($id);
+        Gate::authorize('delete', $trail);
 
-        if ($request->user()->can('delete', $trail)) {
-            $this->deleteTrailAction->execute($trail);
+        $this->deleteTrailAction->execute($trail);
 
-            return response()->noContent();
-        }
-
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return response()->noContent();
     }
 }

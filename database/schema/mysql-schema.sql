@@ -16,6 +16,7 @@ CREATE TABLE `avis` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `avis_user_id_trail_id_unique` (`user_id`,`trail_id`),
   KEY `avis_user_id_foreign` (`user_id`),
   KEY `avis_trail_id_foreign` (`trail_id`),
   CONSTRAINT `avis_trail_id_foreign` FOREIGN KEY (`trail_id`) REFERENCES `trails` (`id`) ON DELETE CASCADE,
@@ -189,5 +190,6 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (18,'2025_11_14_231
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (19,'2025_11_14_231100_create_lists_table',16);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (20,'2026_12_16_100000_fix_trails_columns_precision',16);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (21,'2026_12_16_110000_add_coordinates_index_to_trails_table',17);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (22,'2026_12_16_120000_add_unique_user_trail_to_avis_table',18);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

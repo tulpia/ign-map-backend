@@ -8,6 +8,14 @@ use Illuminate\Foundation\Http\FormRequest;
 class AvisUpdateRequest extends FormRequest
 {
     /**
+     * Only the author can edit a review.
+     */
+    public function authorize(): bool
+    {
+        return $this->user()->can('update', $this->route('avis'));
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array|string>
@@ -15,8 +23,8 @@ class AvisUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'note' => 'required|integer|min:0|max:5',
-            'description' => 'required|string|max:255'
+            'note' => 'required|integer|between:0,5',
+            'description' => 'nullable|string|max:255',
         ];
     }
 }

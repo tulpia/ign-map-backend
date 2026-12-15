@@ -42,6 +42,8 @@ This plan focuses on clearing language debt, improving type safety with DTOs, an
 ---
 
 ## Step 3: Standardizing Trail Lists (Actions)
+> **Dropped.** These actions would only wrap one Eloquent call each (`create`, `update` + `sync`); they were removed in favour of inline CRUD in the controller. Actions are kept for real workflows (see `CLAUDE.md`).
+
 **Objective:** Move business logic out of `TrailListController` and into dedicated Actions.
 
 - [ ] **Create `StoreTrailListAction.php`:**
@@ -55,19 +57,19 @@ This plan focuses on clearing language debt, improving type safety with DTOs, an
 ## Step 4: Performance Optimization (N+1 Eradication)
 **Objective:** Ensure the API stays fast as the data grows.
 
-- [ ] **TrailList Eager Loading:** 
+- [x] **TrailList Eager Loading:** 
     - In `TrailListController@index`, update the query: 
       `$request->user()->lists()->with('trails.images')->get();`
     - In `TrailListController@show`, use `$trailList->load('trails.images')`.
-- [ ] **Trail Aggregates:** (If not already done) Ensure `TrailController` uses `withAvg('reviews', 'note')` for listing and `loadAvg('reviews', 'note')` for single items.
+- [x] **Trail Aggregates:** (If not already done) Ensure `TrailController` uses `withAvg('reviews', 'note')` for listing and `loadAvg('reviews', 'note')` for single items.
 
 ---
 
 ## Step 5: Robust Error Handling
 **Objective:** Provide better feedback when third-party libraries fail.
 
-- [ ] **GPX Validation:** In `GpxService.php`, throw a custom `App\Exceptions\GpxParsingException` if the file is invalid or empty.
-- [ ] **UI Feedback:** Ensure the API returns a meaningful error message (e.g., 422 Unprocessable Entity) when a GPX file cannot be parsed, rather than silently saving a 0km trail.
+- [x] **GPX Validation:** In `GpxService.php`, throw a custom `App\Exceptions\GpxParsingException` (done as `App\Exceptions\Trail\InvalidGpxException`) if the file is invalid or empty.
+- [x] **UI Feedback:** Ensure the API returns a meaningful error message (e.g., 422 Unprocessable Entity) when a GPX file cannot be parsed, rather than silently saving a 0km trail.
 
 ---
 

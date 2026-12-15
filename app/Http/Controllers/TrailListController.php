@@ -2,77 +2,75 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\TrailList\StoreTrailListAction;
-use App\Actions\TrailList\UpdateTrailListAction;
 use App\Http\Requests\TrailList\StoreTrailListRequest;
 use App\Http\Requests\TrailList\UpdateTrailListRequest;
 use App\Http\Resources\TrailListResource;
 use App\Models\TrailList;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
+/**
+ * The current user's trail lists.
+ */
 class TrailListController extends Controller
 {
-    public function __construct(
-        private StoreTrailListAction $storeTrailListAction,
-        private UpdateTrailListAction $updateTrailListAction
-    ) {
-        $this->middleware('auth:sanctum');
-    }
-
+    /**
+     * List the current user's lists with their trails.
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $trailslists = $request->user()->lists()->with('trails.images')->get();
-
-        return TrailListResource::collection($trailslists);
+        return TrailListResource::collection($request->user()->lists()->with('trails.images')->get());
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Create a list. Trails are added afterwards (update, or POST /lists/{list}/trails/{trail}).
      */
-    public function store(StoreTrailListRequest $request)
+    public function store(StoreTrailListRequest $request): TrailListResource
     {
-        // Je ne gère pas l'assignation des trails ici, ca ne sert a rien
-        return $this->storeTrailListAction->execute(new TrailList($request->validated()), $request->user());
+        $trailList = $request->user()->lists()->create($request->validated());
+
+        return new TrailListResource($trailList->load('trails.images'));
     }
 
     /**
-     * Display the specified resource.
+     * Display the list.
      */
-    public function show(TrailList $trailList, Request $request)
+    public function show(TrailList $trailList): TrailListResource
     {
-        if ($request->user()->can('view', $trailList)) {
-            return new TrailListResource($trailList->load('trails.images'));
-        }
+        Gate::authorize('view', $trailList);
 
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return new TrailListResource($trailList->load('trails.images'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * Rename the list and, when `trails` is sent, replace its trails.
+     * Ownership is checked by UpdateTrailListRequest.
      */
-    public function update(UpdateTrailListRequest $request, TrailList $trailList)
+    public function update(UpdateTrailListRequest $request, TrailList $trailList): TrailListResource
     {
-        if ($request->user()->can('update', $trailList)) {
-            $this->updateTrailListAction->execute($trailList, $request->validated());
+        DB::transaction(function () use ($request, $trailList) {
+            $trailList->update($request->safe()->only('name'));
 
-            return response()->json(['message' => 'List updated successfully.']);
-        }
+            if ($request->has('trails')) {
+                $trailList->trails()->sync($request->validated('trails'));
+            }
+        });
 
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return new TrailListResource($trailList->load('trails.images'));
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete the list (its trails are kept).
      */
-    public function destroy(TrailList $trailList, Request $request)
+    public function destroy(TrailList $trailList): Response
     {
-        if ($request->user()->can('delete', $trailList)) {
-            TrailList::destroy($trailList->id);
+        Gate::authorize('delete', $trailList);
 
-            return response()->noContent();
-        }
+        $trailList->delete();
 
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return response()->noContent();
     }
 }

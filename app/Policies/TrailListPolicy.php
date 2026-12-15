@@ -9,8 +9,6 @@ class TrailListPolicy
 {
     /**
      * Determine whether the user can view any models.
-     * @param User $user
-     * @return bool
      */
     public function viewAny(User $user): bool
     {
@@ -19,19 +17,14 @@ class TrailListPolicy
 
     /**
      * Determine whether the user can view the model.
-     * @param User $user
-     * @param TrailList $trailList
-     * @return bool
      */
     public function view(User $user, TrailList $trailList): bool
     {
-        return $user->id === $trailList->user->id;
+        return $user->id === $trailList->user_id;
     }
 
     /**
      * Determine whether the user can create models.
-     * @param User $user
-     * @return bool
      */
     public function create(User $user): bool
     {
@@ -40,9 +33,6 @@ class TrailListPolicy
 
     /**
      * Determine whether the user can update the model.
-     * @param User $user
-     * @param TrailList $trailList
-     * @return bool
      */
     public function update(User $user, TrailList $trailList): bool
     {
@@ -51,9 +41,6 @@ class TrailListPolicy
 
     /**
      * Determine whether the user can delete the model.
-     * @param User $user
-     * @param TrailList $trailList
-     * @return bool
      */
     public function delete(User $user, TrailList $trailList): bool
     {

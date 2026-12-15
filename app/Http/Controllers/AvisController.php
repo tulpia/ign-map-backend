@@ -2,64 +2,54 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Avis\StoreAvisAction;
-use App\Actions\Avis\UpdateAvisAction;
 use App\Http\Requests\Avis\AvisStoreRequest;
 use App\Http\Requests\Avis\AvisUpdateRequest;
+use App\Http\Resources\AvisResource;
 use App\Models\Avis;
 use App\Models\Trail;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
+/**
+ * Reviews of a trail. The routes are scoped: {avis} always belongs to {trail}.
+ */
 class AvisController extends Controller
 {
-    public function __construct(
-        private StoreAvisAction $storeAvisAction,
-        private UpdateAvisAction $updateAvisAction
-    ) {
-        $this->middleware('auth:sanctum')->only(['store', 'update', 'destroy']);
-    }
-
     /**
-     * Store a newly created resource in storage.
+     * Store the current user's review of the trail (one per user and trail).
      */
-    public function store(AvisStoreRequest $request, Trail $trail): JsonResponse
+    public function store(AvisStoreRequest $request, Trail $trail): AvisResource
     {
-        $this->storeAvisAction->execute(new Avis($request->validated()), $trail, $request->user());
+        $avis = $trail->avis()->make($request->validated());
+        $avis->user()->associate($request->user());
+        $avis->save();
 
-        return response()->json(['message' => 'Avis ajouté.'], 200);
+        return new AvisResource($avis->load('user:id,name'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update the review. Ownership is checked by AvisUpdateRequest.
      *
      * @param  Trail  $trail  Needed for the scoped binding of {avis}
      */
-    public function update(AvisUpdateRequest $request, Trail $trail, Avis $avis): JsonResponse
+    public function update(AvisUpdateRequest $request, Trail $trail, Avis $avis): AvisResource
     {
-        if ($request->user()->can('update', $avis)) {
-            $this->updateAvisAction->execute($avis, $request->validated());
+        $avis->update($request->validated());
 
-            return response()->json(['message' => 'Avis updated successfully']);
-        }
-
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return new AvisResource($avis->load('user:id,name'));
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Remove the review.
      *
      * @param  Trail  $trail  Needed for the scoped binding of {avis}
      */
-    public function destroy(Trail $trail, Avis $avis, Request $request): JsonResponse|Response
+    public function destroy(Trail $trail, Avis $avis): Response
     {
-        if ($request->user()->can('delete', $avis)) {
-            Avis::destroy($avis->id);
+        Gate::authorize('delete', $avis);
 
-            return response()->noContent();
-        }
+        $avis->delete();
 
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return response()->noContent();
     }
 }

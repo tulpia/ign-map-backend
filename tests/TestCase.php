@@ -7,8 +7,6 @@ use Illuminate\Http\UploadedFile;
 
 abstract class TestCase extends BaseTestCase
 {
-    use CreatesApplication;
-
     /**
      * Build an upload from a GPX file in tests/Fixtures/gpx.
      *

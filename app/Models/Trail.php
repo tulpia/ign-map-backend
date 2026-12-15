@@ -26,14 +26,20 @@ class Trail extends Model
         'time_to_complete',
     ];
 
-    protected $casts = [
-        'difficulty' => TrailDifficulty::class,
-        // decimal columns come back from PDO as strings; the API contract uses numbers.
-        'latitude' => 'float',
-        'longitude' => 'float',
-        'distance' => 'float',
-        'denivele' => 'integer',
-    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'difficulty' => TrailDifficulty::class,
+            // decimal columns come back from PDO as strings; the API contract uses numbers.
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'distance' => 'float',
+            'denivele' => 'integer',
+        ];
+    }
 
     /**
      * Load what every TrailResource needs: images, review count and average note.
@@ -82,10 +88,5 @@ class Trail extends Model
     protected function childRouteBindingRelationshipName($childType): string
     {
         return $childType === 'avis' ? 'avis' : parent::childRouteBindingRelationshipName($childType);
-    }
-
-    public static function belongsToUser(string $id, User $user): ?Trail
-    {
-        return self::where('id', $id)->where('user_id', $user->getAttribute('id'))->first();
     }
 }

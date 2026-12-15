@@ -50,7 +50,8 @@ class AuthenticationTest extends TestCase
 
         $response = $this->actingAs($user)->post('/api/logout');
 
-        $this->assertGuest();
+        // The session (web) guard is the one logged out; auth:sanctum only reads it.
+        $this->assertGuest('web');
         $response->assertNoContent();
     }
 }

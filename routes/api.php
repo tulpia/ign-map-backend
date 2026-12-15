@@ -4,6 +4,7 @@ use App\Http\Controllers\AvisController;
 use App\Http\Controllers\TrailController;
 use App\Http\Controllers\TrailListController;
 use App\Http\Controllers\TrailListTrailController;
+use App\Http\Controllers\UserTrailController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -11,17 +12,20 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | API Routes
 |--------------------------------------------------------------------------
+|
+| Loaded under the /api prefix by bootstrap/app.php.
+|
 */
 
-Route::middleware(['auth:sanctum'])->get('/user', function (Request $request) {
-    return $request->user();
-});
+// Trails are publicly readable.
+Route::apiResource('trails', TrailController::class)->only(['index', 'show']);
 
-// Trails (Publicly readable, write operations handled in controller/middleware)
-Route::apiResource('trails', TrailController::class);
-
-// Nested Avis/Reviews (Auth required)
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', fn (Request $request) => $request->user())->name('user');
+    Route::get('/user/trails', UserTrailController::class)->name('user.trails');
+
+    Route::apiResource('trails', TrailController::class)->except(['index', 'show']);
+
     // Explicit parameter names: Laravel would otherwise singularize "avis" to {avi}
     // and "lists" to {list}, which breaks implicit binding on the controller arguments.
     // scoped(): {avis} must belong to {trail}, otherwise 404.

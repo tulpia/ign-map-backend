@@ -5,8 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\TrailListResource;
 use App\Models\Trail;
 use App\Models\TrailList;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Adds a single trail to, or removes it from, one of the user's lists.
@@ -16,11 +15,9 @@ class TrailListTrailController extends Controller
     /**
      * Add the trail to the list. Adding a trail already in the list does nothing.
      */
-    public function store(Request $request, TrailList $trailList, Trail $trail): TrailListResource|JsonResponse
+    public function store(TrailList $trailList, Trail $trail): TrailListResource
     {
-        if (! $request->user()->can('update', $trailList)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
+        Gate::authorize('update', $trailList);
 
         $trailList->trails()->syncWithoutDetaching([$trail->id]);
 
@@ -30,11 +27,9 @@ class TrailListTrailController extends Controller
     /**
      * Remove the trail from the list.
      */
-    public function destroy(Request $request, TrailList $trailList, Trail $trail): TrailListResource|JsonResponse
+    public function destroy(TrailList $trailList, Trail $trail): TrailListResource
     {
-        if (! $request->user()->can('update', $trailList)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
+        Gate::authorize('update', $trailList);
 
         $trailList->trails()->detach($trail->id);
 

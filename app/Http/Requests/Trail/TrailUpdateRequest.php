@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Trail;
 
 use App\Enums\Trail\TrailDifficulty;
-use App\Models\Trail;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,9 +14,7 @@ class TrailUpdateRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $trail = Trail::find($this->route('trail'));
-
-        return $trail && $this->user()->can('update', $trail);
+        return $this->user()->can('update', $this->route('trail'));
     }
 
     /**
@@ -29,7 +26,7 @@ class TrailUpdateRequest extends FormRequest
     {
         return [
             // @todo : check si le titre existe déjà ?
-//            'title' => 'required|unique:trails|max:255',
+            //            'title' => 'required|unique:trails|max:255',
             'description' => 'required',
             'trace' => ['nullable', 'file', 'mimes:gpx,xml'],
             'difficulty' => [Rule::enum(TrailDifficulty::class), 'required'],
