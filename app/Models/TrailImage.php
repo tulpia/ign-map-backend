@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 class TrailImage extends Model
 {
     protected $fillable = ['trail_id', 'path'];
+
     protected $appends = ['url'];
 
     public function trail(): BelongsTo

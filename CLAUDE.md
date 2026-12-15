@@ -32,13 +32,12 @@ Actions/<Domain>/         business logic; one public execute(); wrap multi-step 
 Services/                 wrappers around third-party libs (GpxService → phpGPX)
 Http/Resources/           JSON shape (TrailResource, TrailListResource)
 Policies/                 ownership checks (user_id === auth id); auto-discovered by name
-Observers/TrailObserver   ONLY model-level cleanup side effects (delete files on trail delete)
 Enums/<Domain>/           backed string enums, cast on models, validated with Rule::enum
 ```
 
 ### Conventions to follow
 - **Controllers stay thin.** Put new write logic in an Action under `app/Actions/<Domain>/<Verb><Model>Action.php` with a single `execute(...)` method, injected through constructor property promotion (`private StoreFooAction $storeFooAction`).
-- **Trail file handling** lives in `BaseTrailAction` (`handleTrace`, `handleImages`). Reuse it instead of duplicating storage code. Files go on the `public` disk: GPX in `traces/`, images in `traces/images/`.
+- **Trail file handling** lives in `BaseTrailAction` (`transaction`, `handleTrace`, `handleImages`). Reuse it instead of duplicating storage code. Files go on the `public` disk: GPX in `traces/`, images in `traces/images/`. Run trail writes through `$this->transaction(...)`: it deletes new files if the DB transaction fails and deletes replaced files only after it commits. `DeleteTrailAction` reads the file paths **before** deleting, because the FK cascade removes the `trail_images` rows with the trail.
 - **Validation**: always use a Form Request in `app/Http/Requests/<Domain>/`. Name it `<Model>StoreRequest`/`<Model>UpdateRequest` (Trail, Avis) or `Store<Model>Request` (TrailList). Both patterns exist; match the domain you are in. Pass `$request->validated()` to actions, never `$request->all()`.
 - **Authorization**: use policies (`$request->user()->can('update', $model)`). The existing style returns `response()->json(['message' => 'Unauthorized.'], 403)`. For new code, prefer `$this->authorize()` / `Gate::authorize()` (it throws a 403) or `authorize()` in the Form Request.
 - **Responses**: return a Resource for entities. `JsonResource::withoutWrapping()` is global. Paginated `::collection($paginator)` still wraps in `data`. Use `response()->noContent()` for deletes. Any change to a Resource's shape is a breaking change for `ign-map/src/api/*/*.d.ts`, so update the TS types too.
@@ -46,7 +45,7 @@ Enums/<Domain>/           backed string enums, cast on models, validated with Ru
 - **Eager loading**: load what the Resource touches (`with(['images','avis'])`, `withAvg('avis','note')`). Watch for N+1: `TrailResource` reads `$this->user->id` and each `$avis->user`.
 - **Style**: PSR-12 and Pint. Typed params, return types and properties everywhere. Every class and public method gets a PhpDoc with `@param`/`@return`.
 - **Migrations**: add new migrations. Never edit old ones. Write a real `down()` (many existing migrations leave it empty, so don't copy that).
-- **Tests**: Feature tests in `tests/Feature/<Domain>/`. Use `actingAs($user)`, `Storage::fake('public')` and `UploadedFile::fake()` for uploads. Today only the Breeze auth tests exist, and there is no Trail/Avis/List factory yet. Add the factories you need in `database/factories/`.
+- **Tests**: Feature tests in `tests/Feature/<Domain>/`. Use `Sanctum::actingAs($user)`, `Storage::fake('public')` and `UploadedFile::fake()` for uploads. Factories exist for `User`, `Trail`, `Avis` and `TrailList`. GPX fixtures live in `tests/Fixtures/gpx/`; `$this->gpxUpload('track')` (in `Tests\TestCase`) turns one into an upload. Tests that need a real session (login/logout) must send an `Origin` header from `sanctum.stateful`, as `AuthenticationTest` does. Auth routes are under `/api` like the rest.
 
 ## Domain model
 | Model | Table | Key fields | Relations |
@@ -57,15 +56,17 @@ Enums/<Domain>/           backed string enums, cast on models, validated with Ru
 | `Avis` (review) | `avis` | note (0–5), description | belongsTo user, trail |
 | `TrailList` | `lists` | name (≤30) | belongsTo user; belongsToMany trails via `trail_lists(list_id, trail_id)` |
 
-- `distance`, `denivele`, `latitude` and `longitude` are **computed from the GPX** by `GpxService::parse()` on store, and on update when a new trace is uploaded. They are not user input. `GpxService` returns `[]` on parse failure and logs the error.
+- `distance`, `denivele`, `latitude` and `longitude` are **computed from the GPX** by `GpxService::parse()` on store, and on update when a new trace is uploaded. They are not user input. It uses the first track, or the first route if there is no track. On an unreadable file or one with no points it throws `App\Exceptions\Trail\InvalidGpxException`, which renders as a 422 on `trace`. `php artisan trails:refresh-stats` recomputes them for every trail from the stored GPX.
+- Columns: `latitude`/`longitude` are `decimal(10,7)` and `distance` is `decimal(8,2)` (km), cast to floats on the model.
 - `Trail` has `$with = ['avis']`, so reviews always load.
-- The source of truth for the DB schema is `database/schema/mysql-schema.sql` plus later migrations. The 2024 `create_trails` migration lists old difficulty values, which the schema dump overrides.
+- The source of truth for the DB schema is `database/schema/mysql-schema.sql` plus later migrations. After adding a migration, regenerate it with `php artisan schema:dump`, then delete the `/*M!999999\- enable the sandbox mode */` first line that the container's MariaDB client writes (the MySQL client rejects it).
 
 ## Gotchas
 - **Route parameter names must match controller argument names.** If they don't, implicit binding silently injects an empty model and no error is raised. Laravel singularizes resource names (`avis` → `{avi}`, `lists` → `{list}`), so `routes/api.php` pins them with `->parameters([...])`: `{avis}` and `{trailList}`. Do the same for any new resource whose singular form isn't the argument name.
+- Reviews are nested with `->scoped()`: `{avis}` must belong to `{trail}` or the route 404s. The controller methods must type-hint `Trail $trail` before `Avis $avis` for the scoping to apply, and `Trail::childRouteBindingRelationshipName()` maps `avis` to the `avis()` relation (the default would pluralize it).
 - `TrailUpdateRequest::authorize()` does `Trail::find($this->route('trail'))`, which only works because `TrailController::update` takes a string id rather than a bound model. Change both together.
 - The Sanctum route prefix is `api/sanctum` (`config/sanctum.php`) to match the SPA's `/api` base URL.
-- Tests use the `ign_map_testing` database (forced in `phpunit.xml`). Create it before the first run. Sqlite won't work: the old migrations alone don't rebuild today's schema, which comes from the MySQL schema dump.
+- Tests use the `ign_map_testing` database (forced in `phpunit.xml`). Create it before the first run. Stick to MySQL: the schema is loaded from the MySQL dump, and the history relies on MySQL-specific column changes.
 
 ## Planned refactors
 These are in `REFACTOR_PLAN*.md`. Check them before you make structural changes, and tick items off as they are done.

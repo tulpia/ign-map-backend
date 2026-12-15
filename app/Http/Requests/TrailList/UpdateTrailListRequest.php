@@ -16,7 +16,7 @@ class UpdateTrailListRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:30',
-            'trails' => 'required|array',
+            'trails' => 'sometimes|array',
             'trails.*' => 'integer|exists:trails,id',
         ];
     }

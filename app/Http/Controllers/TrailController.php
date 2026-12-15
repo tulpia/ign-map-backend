@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Trail\DeleteTrailAction;
 use App\Actions\Trail\StoreTrailAction;
 use App\Actions\Trail\UpdateTrailAction;
 use App\Http\Requests\Trail\TrailStoreRequest;
@@ -21,15 +22,14 @@ class TrailController extends Controller
 {
     public function __construct(
         private StoreTrailAction $storeTrailAction,
-        private UpdateTrailAction $updateTrailAction
+        private UpdateTrailAction $updateTrailAction,
+        private DeleteTrailAction $deleteTrailAction
     ) {
         $this->middleware('auth:sanctum')->only(['store', 'update', 'destroy']);
     }
 
     /**
      * Display a listing of trails with advanced filtering.
-     * @param Request $request
-     * @return AnonymousResourceCollection
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -49,7 +49,7 @@ class TrailController extends Controller
             ])
             ->when($request->has(['lat_min', 'lat_max', 'lng_min', 'lng_max']), function (Builder $query) use ($request) {
                 $query->whereBetween('latitude', [$request->lat_min, $request->lat_max])
-                      ->whereBetween('longitude', [$request->lng_min, $request->lng_max]);
+                    ->whereBetween('longitude', [$request->lng_min, $request->lng_max]);
             })
             ->allowedIncludes(['images', 'avis'])
             ->allowedSorts(['title', 'distance', 'denivele', 'time_to_complete'])
@@ -62,8 +62,6 @@ class TrailController extends Controller
 
     /**
      * Store a newly created trail.
-     * @param TrailStoreRequest $request
-     * @return TrailResource
      */
     public function store(TrailStoreRequest $request): TrailResource
     {
@@ -77,8 +75,6 @@ class TrailController extends Controller
 
     /**
      * Display the specified trail.
-     * @param Trail $trail
-     * @return TrailResource
      */
     public function show(Trail $trail): TrailResource
     {
@@ -87,8 +83,7 @@ class TrailController extends Controller
 
     /**
      * Update the specified trail.
-     * @param TrailUpdateRequest $request
-     * @param string $id
+     *
      * @return TrailResource|\Illuminate\Http\JsonResponse
      */
     public function update(TrailUpdateRequest $request, string $id)
@@ -106,8 +101,7 @@ class TrailController extends Controller
 
     /**
      * Remove the specified trail.
-     * @param Request $request
-     * @param string $id
+     *
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function destroy(Request $request, string $id)
@@ -115,7 +109,7 @@ class TrailController extends Controller
         $trail = Trail::findOrFail($id);
 
         if ($request->user()->can('delete', $trail)) {
-            $trail->delete();
+            $this->deleteTrailAction->execute($trail);
 
             return response()->noContent();
         }

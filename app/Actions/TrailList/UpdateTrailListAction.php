@@ -8,10 +8,7 @@ class UpdateTrailListAction
 {
     /**
      * Execute the action to update a trail list.
-     *
-     * @param TrailList $trailList
-     * @param array $data
-     * @return void
+     * When `trails` is sent, it replaces the list's trails (PUT semantics).
      */
     public function execute(TrailList $trailList, array $data): void
     {
@@ -19,7 +16,7 @@ class UpdateTrailListAction
 
         if (isset($data['trails'])) {
             $trailIds = array_map('intval', $data['trails']);
-            $trailList->trails()->syncWithoutDetaching($trailIds);
+            $trailList->trails()->sync($trailIds);
         }
     }
 }

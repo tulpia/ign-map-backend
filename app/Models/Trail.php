@@ -3,16 +3,16 @@
 namespace App\Models;
 
 use App\Enums\Trail\TrailDifficulty;
-use App\Observers\TrailObserver;
-use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[ObservedBy([TrailObserver::class])]
 class Trail extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'title',
         'description',
@@ -22,15 +22,20 @@ class Trail extends Model
         'distance',
         'difficulty',
         'denivele',
-        'time_to_complete'
+        'time_to_complete',
     ];
 
     protected $with = [
-        'avis'
+        'avis',
     ];
 
     protected $casts = [
-        'difficulty' => TrailDifficulty::class
+        'difficulty' => TrailDifficulty::class,
+        // decimal columns come back from PDO as strings; the API contract uses numbers.
+        'latitude' => 'float',
+        'longitude' => 'float',
+        'distance' => 'float',
+        'denivele' => 'integer',
     ];
 
     public function user(): BelongsTo
@@ -53,7 +58,18 @@ class Trail extends Model
         return $this->belongsToMany(TrailList::class, 'trail_lists', 'trail_id', 'list_id')->withTimestamps();
     }
 
-    public static function belongsToUser(string $id, User $user): Trail|null
+    /**
+     * Name of the relation used for scoped bindings (/trails/{trail}/avis/{avis}).
+     * The default pluralizes the parameter, and "avis" is not an English word.
+     *
+     * @param  string  $childType
+     */
+    protected function childRouteBindingRelationshipName($childType): string
+    {
+        return $childType === 'avis' ? 'avis' : parent::childRouteBindingRelationshipName($childType);
+    }
+
+    public static function belongsToUser(string $id, User $user): ?Trail
     {
         return self::where('id', $id)->where('user_id', $user->getAttribute('id'))->first();
     }

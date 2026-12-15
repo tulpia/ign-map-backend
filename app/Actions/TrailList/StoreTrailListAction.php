@@ -9,9 +9,6 @@ class StoreTrailListAction
 {
     /**
      * Execute the action to store a new trail list.
-     *
-     * @param TrailList $trailList
-     * @return TrailList
      */
     public function execute(TrailList $trailList, User $user): TrailList
     {

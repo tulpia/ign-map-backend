@@ -8,9 +8,9 @@ use App\Http\Requests\Avis\AvisStoreRequest;
 use App\Http\Requests\Avis\AvisUpdateRequest;
 use App\Models\Avis;
 use App\Models\Trail;
-use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class AvisController extends Controller
 {
@@ -23,9 +23,6 @@ class AvisController extends Controller
 
     /**
      * Store a newly created resource in storage.
-     * @param AvisStoreRequest $request
-     * @param Trail $trail
-     * @return JsonResponse
      */
     public function store(AvisStoreRequest $request, Trail $trail): JsonResponse
     {
@@ -36,11 +33,10 @@ class AvisController extends Controller
 
     /**
      * Update the specified resource in storage.
-     * @param AvisUpdateRequest $request
-     * @param Avis $avis
-     * @return JsonResponse
+     *
+     * @param  Trail  $trail  Needed for the scoped binding of {avis}
      */
-    public function update(AvisUpdateRequest $request, Avis $avis): JsonResponse
+    public function update(AvisUpdateRequest $request, Trail $trail, Avis $avis): JsonResponse
     {
         if ($request->user()->can('update', $avis)) {
             $this->updateAvisAction->execute($avis, $request->validated());
@@ -53,11 +49,10 @@ class AvisController extends Controller
 
     /**
      * Remove the specified resource from storage.
-     * @param Avis $avis
-     * @param Request $request
-     * @return JsonResponse|Response
+     *
+     * @param  Trail  $trail  Needed for the scoped binding of {avis}
      */
-    public function destroy(Avis $avis, Request $request): JsonResponse|Response
+    public function destroy(Trail $trail, Avis $avis, Request $request): JsonResponse|Response
     {
         if ($request->user()->can('delete', $avis)) {
             Avis::destroy($avis->id);
