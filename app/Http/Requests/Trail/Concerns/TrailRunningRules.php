@@ -61,6 +61,17 @@ trait TrailRunningRules
             $data['stages'] = null;
         }
 
+        // Le multipart envoie des chaînes : on remet les km en nombres dans le JSON
+        foreach (['stages' => 'end_km', 'race_cutoffs' => 'km', 'race_aid_stations' => 'km'] as $field => $km) {
+            if (!empty($data[$field]) && is_array($data[$field])) {
+                $data[$field] = array_values(array_map(function (array $item) use ($km) {
+                    $item[$km] = (float) $item[$km];
+
+                    return $item;
+                }, $data[$field]));
+            }
+        }
+
         foreach (['is_race', 'is_fastpack'] as $flag) {
             if (array_key_exists($flag, $data)) {
                 $data[$flag] = filter_var($data[$flag], FILTER_VALIDATE_BOOLEAN);

@@ -13,7 +13,8 @@ use Illuminate\Http\Request;
  * Paramètres :
  * - lat_min, lat_max, lng_min, lng_max : bbox sur le point de départ
  * - filter[technicity]=1,2          : niveaux de technicité (1 roulant -> 4 très technique)
- * - filter[distance]=lt20,20_30     : tranches de distance (km), cf. DISTANCE_BUCKETS
+ * - filter[distance]=lt20,20_30     : tranches de distance (km), cf. DISTANCE_BUCKETS ;
+ *                                     "fastpack" y est accepté (OU avec les autres tranches)
  * - filter[denivele]=500_1500       : tranches de D+ (m), cf. DENIVELE_BUCKETS
  * - filter[fastpack]=1              : plans fastpack uniquement
  * - filter[race]=1                  : courses uniquement
@@ -56,7 +57,7 @@ class TrailIndexQuery
             }
         }
 
-        self::applyBuckets($query, 'distance', self::DISTANCE_BUCKETS, $filters['distance'] ?? null);
+        self::applyBuckets($query, 'distance', self::DISTANCE_BUCKETS, $filters['distance'] ?? null, 'is_fastpack');
         self::applyBuckets($query, 'denivele', self::DENIVELE_BUCKETS, $filters['denivele'] ?? null);
 
         if (self::flag($filters['fastpack'] ?? null)) {
@@ -92,15 +93,26 @@ class TrailIndexQuery
             ->whereBetween('longitude', [(float) $bbox['lng_min'], (float) $bbox['lng_max']]);
     }
 
-    private static function applyBuckets(Builder $query, string $column, array $buckets, mixed $raw): void
+    /**
+     * Tranches combinées en OU. $flagColumn : colonne booléenne activée par une tranche
+     * du même nom que le flag (ex. "fastpack" -> is_fastpack), elle aussi en OU.
+     */
+    private static function applyBuckets(Builder $query, string $column, array $buckets, mixed $raw, ?string $flagColumn = null): void
     {
-        $keys = array_values(array_intersect(self::list($raw), array_keys($buckets)));
+        $requested = self::list($raw);
+        $keys = array_values(array_intersect($requested, array_keys($buckets)));
+        $flagKey = $flagColumn ? substr($flagColumn, 3) : null; // is_fastpack -> fastpack
+        $withFlag = $flagKey !== null && in_array($flagKey, $requested, true);
 
-        if (!$keys) {
+        if (!$keys && !$withFlag) {
             return;
         }
 
-        $query->where(function (Builder $q) use ($column, $buckets, $keys) {
+        $query->where(function (Builder $q) use ($column, $buckets, $keys, $withFlag, $flagColumn) {
+            if ($withFlag) {
+                $q->orWhere($flagColumn, true);
+            }
+
             foreach ($keys as $key) {
                 [$min, $max] = $buckets[$key];
                 $q->orWhere(function (Builder $range) use ($column, $min, $max) {

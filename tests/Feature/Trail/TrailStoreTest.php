@@ -81,6 +81,27 @@ GPX;
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('stages');
     }
 
+    public function test_fastpack_stages_are_stored_with_numeric_km(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAs(User::factory()->create())->post('/trails', [
+            'title' => 'Fastpack Bauges',
+            'description' => 'x',
+            'trace' => $this->gpx(),
+            'technicity' => 3,
+            'is_fastpack' => '1',
+            'stages' => [
+                ['name' => 'J1', 'end_km' => '30.5', 'sleep_type' => 'refuge_garde'],
+                ['name' => 'J2', 'end_km' => '62'],
+            ],
+        ], ['Accept' => 'application/json'])->assertSuccessful();
+
+        $stages = Trail::firstOrFail()->stages;
+        $this->assertSame(30.5, $stages[0]['end_km']);
+        $this->assertSame(62, $stages[1]['end_km']);
+    }
+
     public function test_race_fields_are_cleared_when_flag_is_off(): void
     {
         Storage::fake('public');

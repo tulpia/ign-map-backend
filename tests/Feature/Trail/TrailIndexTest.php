@@ -78,6 +78,15 @@ class TrailIndexTest extends TestCase
         $this->assertSame([$fastpack->id], $this->ids(['filter' => ['fastpack' => 1]]));
     }
 
+    public function test_fastpack_distance_bucket_is_combined_with_or(): void
+    {
+        $fastpack = Trail::factory()->fastpack()->create(['distance' => 90]);
+        $marathon = Trail::factory()->create(['distance' => 38]);
+        Trail::factory()->create(['distance' => 15]);
+
+        $this->assertSame([$fastpack->id, $marathon->id], $this->ids(['filter' => ['distance' => '30_45,fastpack']]));
+    }
+
     public function test_sort_by_km_effort(): void
     {
         $flat = Trail::factory()->create(['distance' => 30, 'denivele' => 100]);   // 31 km-effort
