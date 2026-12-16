@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AvisController;
+use App\Http\Controllers\GelController;
 use App\Http\Controllers\TrailController;
 use App\Http\Controllers\TrailListController;
 use Illuminate\Http\Request;
@@ -29,6 +30,11 @@ Route::resource('trails', TrailController::class)->only([
     'update',
     'destroy'
 ]);
+
+Route::get('trails/{trail}/gpx', [TrailController::class, 'gpx'])->name('trails.gpx');
+
+// Catalogue de gels (calculateur de glucides)
+Route::get('gels', [GelController::class, 'index'])->name('gels.index');
 
 Route::resource('trails.avis', AvisController::class)->only([
     'store',
