@@ -8,72 +8,69 @@ use App\Http\Resources\TrailListResource;
 use App\Models\TrailList;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
+/**
+ * The current user's trail lists.
+ */
 class TrailListController extends Controller
 {
+    /**
+     * List the current user's lists with their trails.
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $trailslists = $request->user()->lists()->get()->all();
-
-        return TrailListResource::collection($trailslists);
+        return TrailListResource::collection($request->user()->lists()->with('trails.images')->get());
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Create a list. Trails are added afterwards (update, or POST /lists/{list}/trails/{trail}).
      */
-    public function store(StoreTrailListRequest $request)
+    public function store(StoreTrailListRequest $request): TrailListResource
     {
-        $list = new TrailList($request->validated());
+        $trailList = $request->user()->lists()->create($request->validated());
 
-        // Je ne gère pas l'assignation des trails ici, ca ne sert a rien
-        return $request->user()->lists()->create($list->attributesToArray());
+        return new TrailListResource($trailList->load('trails.images'));
     }
 
     /**
-     * Display the specified resource.
+     * Display the list.
      */
-    public function show(string $id, Request $request)
+    public function show(TrailList $trailList): TrailListResource
     {
-        $trailList = TrailList::findOrFail($id);
+        Gate::authorize('view', $trailList);
 
-        if ($request->user()->can('view', $trailList)) {
-            return new TrailListResource($trailList);
-        }
-
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return new TrailListResource($trailList->load('trails.images'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * Rename the list and, when `trails` is sent, replace its trails.
+     * Ownership is checked by UpdateTrailListRequest.
      */
-    public function update(UpdateTrailListRequest $request, string $id)
+    public function update(UpdateTrailListRequest $request, TrailList $trailList): TrailListResource
     {
-        $trailList = TrailList::findOrFail($id);
+        DB::transaction(function () use ($request, $trailList) {
+            $trailList->update($request->safe()->only('name'));
 
-        if ($trailList && $request->user()->can('update', $trailList)) {
-            $trailList->update($request->safe()->only(['name']));
+            if ($request->has('trails')) {
+                $trailList->trails()->sync($request->validated('trails'));
+            }
+        });
 
-            // Gestion des associations ici
-            $trailIds = array_map('intval', $request->safe()->only(['trails'])['trails']);
-            $trailList->trails()->syncWithoutDetaching($trailIds);
-
-            return response()->json(['message' => 'List updated successfully.']);
-        }
-
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return new TrailListResource($trailList->load('trails.images'));
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete the list (its trails are kept).
      */
-    public function destroy(TrailList $trailList, Request $request)
+    public function destroy(TrailList $trailList): Response
     {
-        if ($request->user()->can('delete', $trailList)) {
-            TrailList::destroy($trailList->id);
+        Gate::authorize('delete', $trailList);
 
-            return response()->noContent();
-        }
+        $trailList->delete();
 
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return response()->noContent();
     }
 }

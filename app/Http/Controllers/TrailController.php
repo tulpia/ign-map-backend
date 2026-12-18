@@ -2,59 +2,65 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Trail\DeleteTrailAction;
+use App\Actions\Trail\StoreTrailAction;
+use App\Actions\Trail\UpdateTrailAction;
+use App\Http\Requests\Trail\TrailIndexRequest;
 use App\Http\Requests\Trail\TrailStoreRequest;
 use App\Http\Requests\Trail\TrailUpdateRequest;
 use App\Http\Resources\TrailResource;
 use App\Models\Trail;
 use App\Queries\TrailIndexQuery;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Controller for handling Trail related API requests.
+ */
 class TrailController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth:sanctum')->only(['store', 'update', 'destroy']);
-    }
+    public function __construct(
+        private StoreTrailAction $storeTrailAction,
+        private UpdateTrailAction $updateTrailAction,
+        private DeleteTrailAction $deleteTrailAction
+    ) {}
 
     /**
-     * Display a listing of the resource.
+     * Display the trails starting inside the map bbox, filtered and sorted.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(TrailIndexRequest $request): AnonymousResourceCollection
     {
-        $perPage = min(max((int) $request->input('per_page', 12), 1), 100);
-
-        $trails = TrailIndexQuery::apply(Trail::query()->with(['images', 'user']), $request)
-            ->paginate($perPage)
+        $trails = TrailIndexQuery::for($request)
+            ->paginate($request->integer('per_page', 12))
             ->withQueryString();
 
         return TrailResource::collection($trails);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Store a newly created trail.
      */
-    public function store(TrailStoreRequest $request)
+    public function store(TrailStoreRequest $request): TrailResource
     {
-        // On sauvegarde le trace
-        $trail = new Trail($request->validated());
+        $trail = $this->storeTrailAction->execute($request->user(), $request->validated());
 
-        return $request->user()->trails()->save($trail);
+        return new TrailResource($trail->loadSummary());
     }
 
     /**
-     * Display the specified resource.
+     * Display the specified trail, with its reviews.
      */
     public function show(Trail $trail): TrailResource
     {
-        return new TrailResource($trail->load(['images']));
+        return new TrailResource($trail->loadSummary()->load('avis.user:id,name'));
     }
 
     /**
-     * Téléchargement du tracé GPX (nommé d'après le titre du trail).
+     * Download the GPX trace, named after the trail's title.
      */
     public function gpx(Trail $trail): StreamedResponse
     {
@@ -68,34 +74,24 @@ class TrailController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update the specified trail. Ownership is checked by TrailUpdateRequest.
      */
-    public function update(TrailUpdateRequest $request, string $id)
+    public function update(TrailUpdateRequest $request, Trail $trail): TrailResource
     {
-        $trail = Trail::with('images')->findOrFail($id);
+        $trail = $this->updateTrailAction->execute($trail, $request->validated());
 
-        if ($trail && $request->user()->can('update', $trail)) {
-            $trail->update($request->validated());
-
-            return response()->json(['message' => 'Trail updated successfully', 'trail' => $trail->toResource()]);
-        }
-
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return new TrailResource($trail->loadSummary());
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Remove the specified trail and its files.
      */
-    public function destroy(string $id, Request $request)
+    public function destroy(Trail $trail): Response
     {
-        $trail = Trail::findOrFail($id);
+        Gate::authorize('delete', $trail);
 
-        if ($request->user()->can('delete', $trail)) {
-            Trail::destroy($id);
+        $this->deleteTrailAction->execute($trail);
 
-            return response()->noContent();
-        }
-
-        return response()->json(['message' => 'Unauthorized.'], 403);
+        return response()->noContent();
     }
 }

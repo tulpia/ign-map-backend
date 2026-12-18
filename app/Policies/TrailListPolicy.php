@@ -4,7 +4,6 @@ namespace App\Policies;
 
 use App\Models\TrailList;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class TrailListPolicy
 {
@@ -21,7 +20,7 @@ class TrailListPolicy
      */
     public function view(User $user, TrailList $trailList): bool
     {
-        return $user->id === $trailList->user->id;
+        return $user->id === $trailList->user_id;
     }
 
     /**
