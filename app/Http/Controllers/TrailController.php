@@ -9,6 +9,9 @@ use App\Models\Trail;
 use App\Queries\TrailIndexQuery;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TrailController extends Controller
 {
@@ -48,6 +51,20 @@ class TrailController extends Controller
     public function show(Trail $trail): TrailResource
     {
         return new TrailResource($trail->load(['images']));
+    }
+
+    /**
+     * Téléchargement du tracé GPX (nommé d'après le titre du trail).
+     */
+    public function gpx(Trail $trail): StreamedResponse
+    {
+        $disk = Storage::disk('public');
+
+        abort_unless($trail->trace && $disk->exists($trail->trace), 404, 'Tracé introuvable.');
+
+        return $disk->download($trail->trace, Str::slug($trail->title).'.gpx', [
+            'Content-Type' => 'application/gpx+xml',
+        ]);
     }
 
     /**
