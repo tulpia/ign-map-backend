@@ -31,14 +31,16 @@ class AvisTest extends TestCase
         $this->assertSame(1, $trail->avis()->count());
     }
 
-    public function test_the_note_is_between_0_and_5(): void
+    public function test_the_note_is_between_1_and_5(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $trail = Trail::factory()->create();
 
-        $this->postJson("/api/trails/{$trail->id}/avis", ['note' => 6])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('note');
+        foreach ([0, 6] as $note) {
+            $this->postJson("/api/trails/{$trail->id}/avis", ['note' => $note])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('note');
+        }
     }
 
     public function test_only_the_author_can_update_or_delete(): void

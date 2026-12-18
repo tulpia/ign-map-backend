@@ -31,4 +31,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // IGN Géoplateforme: reverse geocoding of a trail's start point.
+    'geoplateforme' => [
+        'reverse_url' => env('GEOPLATEFORME_REVERSE_URL', 'https://data.geopf.fr/geocodage/reverse'),
+        'timeout' => env('GEOPLATEFORME_TIMEOUT', 3),
+    ],
+
 ];

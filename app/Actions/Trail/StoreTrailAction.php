@@ -17,7 +17,7 @@ class StoreTrailAction extends BaseTrailAction
      */
     public function execute(User $user, array $data): Trail
     {
-        return $this->transaction(function () use ($user, $data) {
+        $trail = $this->transaction(function () use ($user, $data) {
             $trail = new Trail($data);
             $trail->user()->associate($user);
 
@@ -29,5 +29,9 @@ class StoreTrailAction extends BaseTrailAction
 
             return $trail;
         });
+
+        $this->locate($trail);
+
+        return $trail;
     }
 }

@@ -149,6 +149,8 @@ CREATE TABLE `trails` (
   `user_id` bigint unsigned NOT NULL,
   `latitude` decimal(10,7) NOT NULL,
   `longitude` decimal(10,7) NOT NULL,
+  `city` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `department` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `trace` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `distance` decimal(8,2) NOT NULL,
   `time_to_complete` int DEFAULT NULL,
@@ -157,6 +159,10 @@ CREATE TABLE `trails` (
   `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `description` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `denivele` int NOT NULL,
+  `denivele_negatif` int unsigned DEFAULT NULL,
+  `altitude_min` smallint DEFAULT NULL,
+  `altitude_max` smallint DEFAULT NULL,
+  `is_loop` tinyint(1) DEFAULT NULL,
   `technicity` tinyint unsigned NOT NULL DEFAULT '2',
   `is_race` tinyint(1) NOT NULL DEFAULT '0',
   `race_start_at` datetime DEFAULT NULL,
@@ -222,5 +228,6 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (21,'2026_12_16_110
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (22,'2026_12_16_120000_add_unique_user_trail_to_avis_table',18);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (23,'2026_12_16_120000_trail_running_v1',19);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (24,'2026_12_16_150000_create_gels_table',19);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (25,'2026_12_18_100000_add_detail_columns_to_trails_table',20);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

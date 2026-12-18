@@ -24,8 +24,16 @@ class TrailResource extends JsonResource
             'description' => $this->description,
             'trace' => $this->trace,
             'images' => $this->images->pluck('url'),
+            'location' => [
+                'city' => $this->city,
+                'department' => $this->department,
+            ],
             'stats' => [
                 'denivele' => $this->denivele,
+                'denivele_negatif' => $this->denivele_negatif,
+                'altitude_min' => $this->altitude_min,
+                'altitude_max' => $this->altitude_max,
+                'is_loop' => $this->is_loop,
                 'latitude' => $this->latitude,
                 'longitude' => $this->longitude,
                 'technicity' => $this->technicity,
@@ -48,6 +56,9 @@ class TrailResource extends JsonResource
             // Only with ?include=avis (index) and on the detail endpoint.
             'avis' => AvisResource::collection($this->whenLoaded('avis')),
             'avis_count' => $this->whenCounted('avis'),
+            // Number of reviews per note, from the reviews already loaded (no extra query).
+            'avis_distribution' => $this->whenLoaded('avis', fn () => collect([5, 4, 3, 2, 1])
+                ->mapWithKeys(fn (int $note) => [(string) $note => $this->avis->where('note', $note)->count()])),
             'avis_note' => $this->avis_avg_note === null ? null : round((float) $this->avis_avg_note, 1),
         ];
     }

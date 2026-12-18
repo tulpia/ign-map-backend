@@ -23,7 +23,7 @@ class AvisUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'note' => 'required|integer|between:0,5',
+            'note' => 'required|integer|between:1,5',
             'description' => 'nullable|string|max:255',
         ];
     }
