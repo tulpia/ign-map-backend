@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Trail;
 
-use App\Enums\Trail\TrailDifficulty;
+use App\Http\Requests\Trail\Concerns\TrailRunningRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class TrailStoreRequest extends FormRequest
 {
+    use TrailRunningRules;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -25,11 +26,10 @@ class TrailStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->trailRunningRules(),
             'title' => 'required|unique:trails|max:255',
             'description' => 'required',
             'trace' => ['required', 'file', 'mimes:gpx,xml'],
-            'difficulty' => [Rule::enum(TrailDifficulty::class), 'required'],
-            'time_to_complete' => 'required|numeric',
             'images' => 'nullable|array|min:1|max:10',
             'images.*' => 'image|mimes:jpeg,png,jpg,webp|max:5000',
         ];

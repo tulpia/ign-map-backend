@@ -6,6 +6,7 @@ use App\Http\Requests\Trail\TrailStoreRequest;
 use App\Http\Requests\Trail\TrailUpdateRequest;
 use App\Http\Resources\TrailResource;
 use App\Models\Trail;
+use App\Queries\TrailIndexQuery;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -19,9 +20,15 @@ class TrailController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return TrailResource::collection(Trail::with('images')->paginate(12));
+        $perPage = min(max((int) $request->input('per_page', 12), 1), 100);
+
+        $trails = TrailIndexQuery::apply(Trail::query()->with(['images', 'user']), $request)
+            ->paginate($perPage)
+            ->withQueryString();
+
+        return TrailResource::collection($trails);
     }
 
     /**
