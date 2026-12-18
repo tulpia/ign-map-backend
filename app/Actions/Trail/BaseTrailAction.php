@@ -3,6 +3,7 @@
 namespace App\Actions\Trail;
 
 use App\Models\Trail;
+use App\Services\GeocodingService;
 use App\Services\GpxService;
 use Closure;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -28,7 +29,8 @@ abstract class BaseTrailAction
     private array $obsoletePaths = [];
 
     public function __construct(
-        protected GpxService $gpxService
+        protected GpxService $gpxService,
+        protected GeocodingService $geocodingService
     ) {}
 
     /**
@@ -75,14 +77,26 @@ abstract class BaseTrailAction
             $this->obsoletePaths[] = $trail->getOriginal('trace');
         }
 
-        $trail->fill([
-            'distance' => $stats['distance'],
-            'denivele' => $stats['elevation_gain'],
-            'latitude' => $stats['latitude'],
-            'longitude' => $stats['longitude'],
-        ]);
+        $trail->fillGpxStats($stats);
 
         $trail->trace = $this->store($traceFile, 'traces');
+    }
+
+    /**
+     * Store the town and department of the trail's start point.
+     *
+     * Call it after the transaction: it is an HTTP call, and a slow or failed
+     * one must neither hold the transaction open nor roll the trail back. On
+     * failure the location is cleared, since it may describe an older trace.
+     */
+    protected function locate(Trail $trail): void
+    {
+        $location = $this->geocodingService->reverse($trail->latitude, $trail->longitude);
+
+        $trail->update([
+            'city' => $location['city'] ?? null,
+            'department' => $location['department'] ?? null,
+        ]);
     }
 
     /**

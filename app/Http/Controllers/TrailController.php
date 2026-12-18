@@ -5,14 +5,18 @@ namespace App\Http\Controllers;
 use App\Actions\Trail\DeleteTrailAction;
 use App\Actions\Trail\StoreTrailAction;
 use App\Actions\Trail\UpdateTrailAction;
+use App\Exceptions\Trail\InvalidGpxException;
 use App\Http\Requests\Trail\TrailIndexRequest;
 use App\Http\Requests\Trail\TrailStoreRequest;
 use App\Http\Requests\Trail\TrailUpdateRequest;
 use App\Http\Resources\TrailResource;
 use App\Models\Trail;
 use App\Queries\TrailIndexQuery;
+use App\Services\GpxService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -71,6 +75,29 @@ class TrailController extends Controller
         return $disk->download($trail->trace, Str::slug($trail->title).'.gpx', [
             'Content-Type' => 'application/gpx+xml',
         ]);
+    }
+
+    /**
+     * The trace as a simplified GeoJSON LineString, for the trail page map and profile.
+     *
+     * Cached per trail version: the key changes with updated_at, so a new trace
+     * is never served stale.
+     */
+    public function geojson(Trail $trail, GpxService $gpxService): JsonResponse
+    {
+        $disk = Storage::disk('public');
+
+        abort_unless($trail->trace && $disk->exists($trail->trace), 404, 'Tracé introuvable.');
+
+        $key = "trails.{$trail->id}.geojson.{$trail->updated_at?->getTimestamp()}";
+
+        try {
+            $geojson = Cache::remember($key, now()->addWeek(), fn () => $gpxService->geojson($disk->path($trail->trace)));
+        } catch (InvalidGpxException) {
+            abort(404, 'Tracé illisible.');
+        }
+
+        return response()->json($geojson);
     }
 
     /**

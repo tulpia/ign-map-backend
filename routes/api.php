@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 // Trails are publicly readable.
 Route::apiResource('trails', TrailController::class)->only(['index', 'show']);
 Route::get('trails/{trail}/gpx', [TrailController::class, 'gpx'])->name('trails.gpx');
+Route::get('trails/{trail}/geojson', [TrailController::class, 'geojson'])->name('trails.geojson');
 
 // Gel catalogue (carbs calculator)
 Route::get('gels', [GelController::class, 'index'])->name('gels.index');

@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Recompute the GPX-derived stats of every trail from its stored trace.
  *
- * Needed once after the precision fix: values saved while latitude/longitude
- * were decimal(8,2) and distance an integer were truncated.
+ * Run it after the precision fix (values saved while latitude/longitude were
+ * decimal(8,2) and distance an integer were truncated) and whenever a new GPX
+ * stat column is added (D-, altitudes, loop).
  */
 class RefreshTrailStats extends Command
 {
@@ -24,7 +25,7 @@ class RefreshTrailStats extends Command
     /**
      * @var string
      */
-    protected $description = 'Recompute distance, elevation gain and start point of every trail from its GPX file';
+    protected $description = 'Recompute the GPX stats (distance, D+, D-, altitudes, loop, start point) of every trail from its GPX file';
 
     /**
      * Execute the console command.
@@ -51,12 +52,7 @@ class RefreshTrailStats extends Command
                 return;
             }
 
-            $trail->update([
-                'distance' => $stats['distance'],
-                'denivele' => $stats['elevation_gain'],
-                'latitude' => $stats['latitude'],
-                'longitude' => $stats['longitude'],
-            ]);
+            $trail->fillGpxStats($stats)->save();
         });
 
         $this->info('Done.'.($failed ? " {$failed} trail(s) skipped." : ''));

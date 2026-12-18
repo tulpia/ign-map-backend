@@ -16,7 +16,7 @@ class UpdateTrailAction extends BaseTrailAction
      */
     public function execute(Trail $trail, array $data): Trail
     {
-        return $this->transaction(function () use ($trail, $data) {
+        $trail = $this->transaction(function () use ($trail, $data) {
             $trail->fill($data);
 
             $this->handleTrace($trail, $data['trace'] ?? null);
@@ -30,5 +30,12 @@ class UpdateTrailAction extends BaseTrailAction
 
             return $trail->load('images');
         });
+
+        // A new trace may start somewhere else.
+        if (isset($data['trace'])) {
+            $this->locate($trail);
+        }
+
+        return $trail;
     }
 }

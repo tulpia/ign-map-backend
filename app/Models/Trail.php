@@ -30,6 +30,12 @@ class Trail extends Model
         'distance',
         'technicity',
         'denivele',
+        'denivele_negatif',
+        'altitude_min',
+        'altitude_max',
+        'is_loop',
+        'city',
+        'department',
         'time_to_complete',
         'is_race',
         'race_start_at',
@@ -53,6 +59,10 @@ class Trail extends Model
             'longitude' => 'float',
             'distance' => 'float',
             'denivele' => 'integer',
+            'denivele_negatif' => 'integer',
+            'altitude_min' => 'integer',
+            'altitude_max' => 'integer',
+            'is_loop' => 'boolean',
             'is_race' => 'boolean',
             'race_start_at' => 'datetime',
             'race_end_at' => 'datetime',
@@ -113,6 +123,25 @@ class Trail extends Model
         return Attribute::get(fn (): int => $this->time_to_complete
             ? (int) $this->time_to_complete
             : (int) round($this->km_effort * self::DEFAULT_PACE_MIN_PER_KM_EFFORT));
+    }
+
+    /**
+     * Fill the columns computed from the GPX, as returned by GpxService::parse().
+     *
+     * @param  array{distance: float, elevation_gain: float, elevation_loss: float, altitude_min: ?float, altitude_max: ?float, is_loop: bool, latitude: float, longitude: float}  $stats
+     */
+    public function fillGpxStats(array $stats): static
+    {
+        return $this->fill([
+            'distance' => $stats['distance'],
+            'denivele' => (int) round($stats['elevation_gain']),
+            'denivele_negatif' => (int) round($stats['elevation_loss']),
+            'altitude_min' => $stats['altitude_min'] === null ? null : (int) round($stats['altitude_min']),
+            'altitude_max' => $stats['altitude_max'] === null ? null : (int) round($stats['altitude_max']),
+            'is_loop' => $stats['is_loop'],
+            'latitude' => $stats['latitude'],
+            'longitude' => $stats['longitude'],
+        ]);
     }
 
     public function user(): BelongsTo
