@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Trail;
+use Database\Seeders\GelSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -13,7 +14,9 @@ class GelAndGpxTest extends TestCase
 
     public function test_gel_catalogue_is_seeded_and_public(): void
     {
-        $response = $this->getJson('/gels')->assertOk();
+        $this->seed(GelSeeder::class);
+
+        $response = $this->getJson('/api/gels')->assertOk();
 
         $gels = collect($response->json('data'));
         $this->assertCount(9, $gels);
@@ -31,7 +34,7 @@ class GelAndGpxTest extends TestCase
         Storage::disk('public')->put('traces/abc.gpx', '<gpx/>');
         $trail = Trail::factory()->create(['title' => 'Tour du Semnoz', 'trace' => 'traces/abc.gpx']);
 
-        $response = $this->get("/trails/{$trail->id}/gpx")->assertOk();
+        $response = $this->get("/api/trails/{$trail->id}/gpx")->assertOk();
 
         $this->assertStringContainsString('tour-du-semnoz.gpx', $response->headers->get('Content-Disposition'));
     }
@@ -41,6 +44,6 @@ class GelAndGpxTest extends TestCase
         Storage::fake('public');
         $trail = Trail::factory()->create(['trace' => 'traces/missing.gpx']);
 
-        $this->get("/trails/{$trail->id}/gpx")->assertNotFound();
+        $this->get("/api/trails/{$trail->id}/gpx")->assertNotFound();
     }
 }

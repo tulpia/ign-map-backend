@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="ign-map tests" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Semnoz test</name>
+    <trkseg>
+      <trkpt lat="45.8992381" lon="6.1293844"><ele>450</ele></trkpt>
+      <trkpt lat="45.9001234" lon="6.1305678"><ele>470</ele></trkpt>
+      <trkpt lat="45.9012345" lon="6.1312345"><ele>465</ele></trkpt>
+      <trkpt lat="45.9023456" lon="6.1325678"><ele>500</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

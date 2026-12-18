@@ -13,7 +13,7 @@ Route::post('/register', [RegisteredUserController::class, 'store'])
     ->name('register');
 
 Route::put('/user/update', [RegisteredUserController::class, 'update'])
-    ->middleware('auth')
+    ->middleware('auth:sanctum')
     ->name('update');
 
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])
@@ -29,17 +29,13 @@ Route::post('/reset-password', [NewPasswordController::class, 'store'])
     ->name('password.store');
 
 Route::get('/verify-email/{id}/{hash}', VerifyEmailController::class)
-    ->middleware(['auth', 'signed', 'throttle:6,1'])
+    ->middleware(['auth:sanctum', 'signed', 'throttle:6,1'])
     ->name('verification.verify');
 
 Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
-    ->middleware(['auth', 'throttle:6,1'])
+    ->middleware(['auth:sanctum', 'throttle:6,1'])
     ->name('verification.send');
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
-    ->middleware('auth')
+    ->middleware('auth:sanctum')
     ->name('logout');
-
-Route::get('/user/trails', [RegisteredUserController::class, 'trails'])
-    ->middleware(['auth'])
-    ->name('user.trails');

@@ -9,27 +9,19 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Pivot trail running (V1), cf. docs/PRE-PLAN-trail-running.md du front.
  *
- * - Corrige le schéma : colonne `denivele` manquante dans les migrations,
- *   précision GPS (le schema dump avait decimal(8,2), soit ~1 km),
- *   distance en décimal (km).
+ * La précision GPS, la distance en décimal, la colonne `denivele` et l'index
+ * (latitude, longitude) sont déjà traités par les migrations 2026_12_16_100000
+ * et 2026_12_16_110000.
  * - Remplace `difficulty` par `technicity` (1 roulant -> 4 très technique),
  *   avec reprise des données existantes.
  * - `time_to_complete` devient optionnel : la durée est estimée via le km-effort.
  * - Ajoute les champs "course" (flag + dates, pas de nouvelle entité) et "fastpack".
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
-        if (!Schema::hasColumn('trails', 'denivele')) {
-            Schema::table('trails', function (Blueprint $table) {
-                $table->integer('denivele')->default(0);
-            });
-        }
-
         Schema::table('trails', function (Blueprint $table) {
-            $table->decimal('latitude', 10, 8)->change();
-            $table->decimal('longitude', 11, 8)->change();
-            $table->decimal('distance', 8, 2)->change();
             $table->integer('time_to_complete')->nullable()->change();
 
             $table->unsignedTinyInteger('technicity')->default(TrailTechnicity::PEU_TECHNIQUE->value);
@@ -44,7 +36,6 @@ return new class extends Migration {
             $table->boolean('is_fastpack')->default(false);
             $table->json('stages')->nullable();
 
-            $table->index(['latitude', 'longitude']);
             $table->index(['is_race', 'race_start_at']);
         });
 
@@ -73,7 +64,6 @@ return new class extends Migration {
         }
 
         Schema::table('trails', function (Blueprint $table) {
-            $table->dropIndex(['latitude', 'longitude']);
             $table->dropIndex(['is_race', 'race_start_at']);
             $table->dropColumn([
                 'technicity',

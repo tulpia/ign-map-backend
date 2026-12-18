@@ -42,6 +42,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sanctum Route Prefix
+    |--------------------------------------------------------------------------
+    |
+    | The SPA's base URL ends with /api, so the CSRF cookie route is served
+    | at /api/sanctum/csrf-cookie to match every other API call.
+    |
+    */
+
+    'prefix' => 'api/sanctum',
+
+    /*
+    |--------------------------------------------------------------------------
     | Expiration Minutes
     |--------------------------------------------------------------------------
     |

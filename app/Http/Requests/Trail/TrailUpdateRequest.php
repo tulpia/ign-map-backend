@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Trail;
 
 use App\Http\Requests\Trail\Concerns\TrailRunningRules;
-use App\Models\Trail;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -16,9 +15,7 @@ class TrailUpdateRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $trail = Trail::find($this->route('trail'));
-
-        return $trail && $this->user()->can('update', $trail);
+        return $this->user()->can('update', $this->route('trail'));
     }
 
     /**
@@ -31,9 +28,9 @@ class TrailUpdateRequest extends FormRequest
         return [
             ...$this->trailRunningRules(),
             // @todo : check si le titre existe déjà ?
-//            'title' => 'required|unique:trails|max:255',
+            //            'title' => 'required|unique:trails|max:255',
             'description' => 'required',
-            'trace' => ['required', 'file', 'mimes:gpx,xml'],
+            'trace' => ['nullable', 'file', 'mimes:gpx,xml'],
             'images' => 'nullable|array|min:1|max:10',
             'images.*' => 'image|mimes:jpeg,png,jpg,webp|max:5000',
         ];

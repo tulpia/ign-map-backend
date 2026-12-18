@@ -3,18 +3,14 @@
 namespace App\Models;
 
 use App\Enums\Trail\TrailTechnicity;
-use App\Observers\TrailObserver;
-use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Log;
-use phpGPX\phpGPX;
 
-#[ObservedBy([TrailObserver::class])]
 class Trail extends Model
 {
     use HasFactory;
@@ -45,53 +41,78 @@ class Trail extends Model
         'stages',
     ];
 
-    protected $with = [
-        'avis'
-    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'technicity' => TrailTechnicity::class,
+            // decimal columns come back from PDO as strings; the API contract uses numbers.
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'distance' => 'float',
+            'denivele' => 'integer',
+            'is_race' => 'boolean',
+            'race_start_at' => 'datetime',
+            'race_end_at' => 'datetime',
+            'race_cutoffs' => 'array',
+            'race_aid_stations' => 'array',
+            'is_fastpack' => 'boolean',
+            'stages' => 'array',
+        ];
+    }
 
-    protected $casts = [
-        'technicity' => TrailTechnicity::class,
-        'distance' => 'float',
-        'denivele' => 'integer',
-        'is_race' => 'boolean',
-        'race_start_at' => 'datetime',
-        'race_end_at' => 'datetime',
-        'race_cutoffs' => 'array',
-        'race_aid_stations' => 'array',
-        'is_fastpack' => 'boolean',
-        'stages' => 'array',
-    ];
+    /**
+     * Load what every TrailResource needs: images, review count and average note.
+     *
+     * @param  Builder<Trail>  $query
+     */
+    public function scopeWithSummary(Builder $query): void
+    {
+        $query->with('images')->withCount('avis')->withAvg('avis', 'note');
+    }
+
+    /**
+     * Same as the withSummary scope, for a model already retrieved.
+     */
+    public function loadSummary(): static
+    {
+        return $this->load('images')->loadCount('avis')->loadAvg('avis', 'note');
+    }
 
     /**
      * Km-effort : km + D+ / 100 (convention trail).
+     *
+     * @return Attribute<float, never>
      */
-    public function getKmEffortAttribute(): float
+    protected function kmEffort(): Attribute
     {
-        return round((float) $this->distance + ((int) $this->denivele) / 100, 1);
+        return Attribute::get(fn (): float => round((float) $this->distance + ((int) $this->denivele) / 100, 1));
     }
 
     /**
-     * Ratio D+ par km (m/km).
+     * Ratio D+ par km (m/km), null sans distance.
+     *
+     * @return Attribute<int|null, never>
      */
-    public function getDenivelePerKmAttribute(): ?int
+    protected function denivelePerKm(): Attribute
     {
-        if (!$this->distance) {
-            return null;
-        }
-
-        return (int) round(((int) $this->denivele) / (float) $this->distance);
+        return Attribute::get(fn (): ?int => $this->distance
+            ? (int) round(((int) $this->denivele) / (float) $this->distance)
+            : null);
     }
 
     /**
-     * Durée estimée en minutes : temps saisi, sinon km-effort x allure par défaut.
+     * Durée en minutes : temps saisi, sinon km-effort x allure par défaut.
+     *
+     * @return Attribute<int, never>
      */
-    public function getEstimatedTimeAttribute(): int
+    protected function estimatedTime(): Attribute
     {
-        if ($this->time_to_complete) {
-            return (int) $this->time_to_complete;
-        }
-
-        return (int) round($this->km_effort * self::DEFAULT_PACE_MIN_PER_KM_EFFORT);
+        return Attribute::get(fn (): int => $this->time_to_complete
+            ? (int) $this->time_to_complete
+            : (int) round($this->km_effort * self::DEFAULT_PACE_MIN_PER_KM_EFFORT));
     }
 
     public function user(): BelongsTo
@@ -111,31 +132,17 @@ class Trail extends Model
 
     public function lists(): BelongsToMany
     {
-        return $this->belongsToMany(TrailList::class, 'trail_lists', 'list_id', 'trail_id')->withTimestamps();
+        return $this->belongsToMany(TrailList::class, 'trail_lists', 'trail_id', 'list_id')->withTimestamps();
     }
 
-    public static function belongsToUser(string $id, User $user): Trail|null
+    /**
+     * Name of the relation used for scoped bindings (/trails/{trail}/avis/{avis}).
+     * The default pluralizes the parameter, and "avis" is not an English word.
+     *
+     * @param  string  $childType
+     */
+    protected function childRouteBindingRelationshipName($childType): string
     {
-        return self::where('id', $id)->where('user_id', $user->getAttribute('id'))->first();
-    }
-
-    public static function getStatsForTrace(UploadedFile $file): array
-    {
-        try {
-            $gpx = (new phpGPX())->load($file);
-
-            foreach ($gpx->tracks as $track) {
-                return [
-                    'distance' => $track->stats->distance / 1000,
-                    'denivele' => $track->stats->cumulativeElevationGain,
-                    'latitude' => $track->stats->startedAtCoords['lat'],
-                    'longitude' => $track->stats->startedAtCoords['lng'],
-                ];
-            }
-        } catch (\Throwable $e) {
-            Log::error('GPX parsing failed: '.$e->getMessage());
-        }
-
-        return [];
+        return $childType === 'avis' ? 'avis' : parent::childRouteBindingRelationshipName($childType);
     }
 }
